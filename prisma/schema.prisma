@@ -1,0 +1,135 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+
+
+
+
+model User {
+  id          String       @id @default(uuid())
+  name        String
+  email       String       @unique
+  password    String
+  acceptTerms Boolean
+  verified    Boolean      @default(false)
+
+  memberships Membership[]
+  sales       Sale[]       @relation("SalesByUser")  // Vendas feitas por esse usuário
+}
+
+model Membership {
+  id      String @id @default(uuid())
+  userId  String
+  cafeId  String
+  role    Role
+
+  user    User   @relation(fields: [userId], references: [id])
+  cafe    Cafe   @relation(fields: [cafeId], references: [id])
+
+  @@unique([userId, cafeId])
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  BARISTA
+  CASHIER
+}
+
+model Cafe {
+  id          String       @id @default(uuid())
+  name        String
+  address     String?
+  createdAt   DateTime     @default(now())
+
+  memberships Membership[]
+  products    Product[]    // Produtos da cafeteria
+  inventories Inventory[]  // Estoque
+  expenses    Expense[]    // Despesas
+  sales       Sale[]       // Vendas/pedidos
+}
+
+model Product {
+  id          String      @id @default(uuid())
+  cafeId      String
+  name        String
+  description String?
+  price       Float       // preço de venda
+  categoryId  String?
+  createdAt   DateTime    @default(now())
+
+  cafe        Cafe        @relation(fields: [cafeId], references: [id])
+  category    Category?   @relation(fields: [categoryId], references: [id])
+  inventory   Inventory?  // Estoque do produto (opcional, se controla por item)
+  saleItems   SaleItem[]  // Itens vendidos
+}
+
+model Inventory {
+  id          String      @id @default(uuid())
+  cafeId      String
+  productId   String      @unique
+  quantity    Float       // quantidade disponível
+  updatedAt   DateTime    @updatedAt
+
+  cafe        Cafe        @relation(fields: [cafeId], references: [id])
+  product     Product     @relation(fields: [productId], references: [id])
+}
+
+model Expense {
+  id          String      @id @default(uuid())
+  cafeId      String
+  amount      Float
+  description String?
+  date        DateTime    @default(now())
+  categoryId  String?
+
+  cafe        Cafe        @relation(fields: [cafeId], references: [id])
+  category    Category?   @relation(fields: [categoryId], references: [id])
+}
+
+model Sale {
+  id          String      @id @default(uuid())
+  cafeId      String
+  userId      String      // funcionário que registrou a venda
+  total       Float
+  createdAt   DateTime    @default(now())
+
+  cafe        Cafe        @relation(fields: [cafeId], references: [id])
+  user        User        @relation("SalesByUser", fields: [userId], references: [id])
+  items       SaleItem[]
+}
+
+model SaleItem {
+  id          String      @id @default(uuid())
+  saleId      String
+  productId   String
+  quantity    Int
+  price       Float       // preço unitário no momento da venda
+
+  sale        Sale        @relation(fields: [saleId], references: [id])
+  product     Product     @relation(fields: [productId], references: [id])
+}
+
+model Category {
+  id          String      @id @default(uuid())
+  name        String
+  description String?
+  createdAt   DateTime    @default(now())
+
+  products    Product[]
+  expenses    Expense[]
+}
